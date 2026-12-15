@@ -1,0 +1,49 @@
+<svg viewBox="0 0 900 520" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif" font-size="13">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker>
+  </defs>
+  <rect width="900" height="520" fill="#ffffff"/>
+  <text x="450" y="28" text-anchor="middle" font-size="18" font-weight="bold">Real-Time Stock Price Alert System - Architecture</text>
+
+  <!-- alert intake path -->
+  <text x="20" y="60" font-weight="bold" fill="#1d4ed8">Alert intake path (R1, T1)</text>
+  <rect x="20" y="75" width="120" height="50" rx="8" fill="#dbeafe" stroke="#1d4ed8"/><text x="80" y="97" text-anchor="middle">User / Client</text><text x="80" y="113" text-anchor="middle" font-size="11">POST /api/alerts</text>
+  <rect x="190" y="75" width="140" height="50" rx="8" fill="#dbeafe" stroke="#1d4ed8"/><text x="260" y="97" text-anchor="middle">Laravel API</text><text x="260" y="113" text-anchor="middle" font-size="11">returns 201 fast</text>
+  <rect x="380" y="62" width="200" height="76" rx="8" fill="#e0e7ff" stroke="#4338ca"/><text x="480" y="84" text-anchor="middle" font-weight="bold">PostgreSQL</text><text x="480" y="102" text-anchor="middle" font-size="11">alerts + outbox (one transaction)</text><text x="480" y="118" text-anchor="middle" font-size="11">notifications</text>
+  <rect x="630" y="75" width="130" height="50" rx="8" fill="#dbeafe" stroke="#1d4ed8"/><text x="695" y="97" text-anchor="middle">Outbox worker</text><text x="695" y="113" text-anchor="middle" font-size="11">SKIP LOCKED, retries</text>
+  <line x1="140" y1="100" x2="188" y2="100" stroke="#444" marker-end="url(#a)"/>
+  <line x1="330" y1="100" x2="378" y2="100" stroke="#444" marker-end="url(#a)"/>
+  <line x1="580" y1="100" x2="628" y2="100" stroke="#444" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text x="604" y="92" text-anchor="middle" font-size="10">poll</text>
+
+  <!-- redis -->
+  <rect x="560" y="200" width="300" height="110" rx="8" fill="#fee2e2" stroke="#b91c1c"/>
+  <text x="710" y="222" text-anchor="middle" font-weight="bold">Redis</text>
+  <text x="710" y="244" text-anchor="middle" font-size="12">alerts:z:{SYMBOL}:above / below</text>
+  <text x="710" y="260" text-anchor="middle" font-size="11">Sorted Set, score = target price</text>
+  <text x="710" y="280" text-anchor="middle" font-size="12">Streams: prices, triggers</text>
+  <text x="710" y="296" text-anchor="middle" font-size="11">Pub/Sub: notifications (mock WebSocket)</text>
+  <path d="M695,125 L695,198" stroke="#444" fill="none" marker-end="url(#a)"/>
+  <text x="772" y="165" text-anchor="middle" font-size="11">ZADD (idempotent)</text>
+
+  <!-- price path -->
+  <text x="20" y="215" font-weight="bold" fill="#047857">Price intake path (R2)</text>
+  <rect x="20" y="235" width="170" height="60" rx="8" fill="#d1fae5" stroke="#047857"/><text x="105" y="258" text-anchor="middle">Price simulator (Node)</text><text x="105" y="276" text-anchor="middle" font-size="11">random walk, 5,000 symbols</text>
+  <line x1="190" y1="265" x2="558" y2="265" stroke="#444" marker-end="url(#a)"/>
+  <text x="375" y="257" text-anchor="middle" font-size="11">XADD prices (ordered)</text>
+
+  <!-- engine -->
+  <text x="20" y="345" font-weight="bold" fill="#b45309">Matching + delivery (R4, R5, T2, T3)</text>
+  <rect x="190" y="365" width="230" height="90" rx="8" fill="#fef3c7" stroke="#b45309"/><text x="305" y="388" text-anchor="middle" font-weight="bold">Matching engine (Node)</text><text x="305" y="406" text-anchor="middle" font-size="11">XREAD prices</text><text x="305" y="422" text-anchor="middle" font-size="11">ZRANGEBYSCORE only what can fire</text><text x="305" y="438" text-anchor="middle" font-size="11">stateless, scales horizontally</text>
+  <rect x="500" y="365" width="230" height="90" rx="8" fill="#fef3c7" stroke="#b45309"/><text x="615" y="388" text-anchor="middle" font-weight="bold">Notifier</text><text x="615" y="406" text-anchor="middle" font-size="11">UPDATE ... WHERE status='active'</text><text x="615" y="422" text-anchor="middle" font-size="11">only if 1 row changed: notify</text><text x="615" y="438" text-anchor="middle" font-size="11">(idempotent, at-least-once safe)</text>
+  <path d="M640,310 L360,363" stroke="#444" fill="none" marker-end="url(#a)"/>
+  <text x="515" y="326" text-anchor="middle" font-size="11">read prices, look up alerts</text>
+  <line x1="420" y1="410" x2="498" y2="410" stroke="#444" marker-end="url(#a)"/>
+  <text x="459" y="402" text-anchor="middle" font-size="10">triggers</text>
+  <path d="M615,365 L520,140" stroke="#444" fill="none" marker-end="url(#a)" stroke-dasharray="4 3"/>
+  <text x="598" y="300" font-size="10" fill="#444"></text>
+  <rect x="780" y="385" width="100" height="50" rx="8" fill="#f3f4f6" stroke="#444"/><text x="830" y="407" text-anchor="middle">User device</text><text x="830" y="423" text-anchor="middle" font-size="11">push / log</text>
+  <line x1="730" y1="410" x2="778" y2="410" stroke="#444" marker-end="url(#a)"/>
+
+  <text x="450" y="500" text-anchor="middle" font-size="11" fill="#555">Dashed line: the notifier records the result in Postgres (alert status + notifications table). Kafka (bonus) would replace the two Redis Streams.</text>
+</svg>
