@@ -1,0 +1,58 @@
+x-php: &php
+  build: ./backend
+  environment:
+    DB_CONNECTION: pgsql
+    DB_HOST: postgres
+    DB_PORT: 5432
+    DB_DATABASE: stock_alerts
+    DB_USERNAME: stock_user
+    DB_PASSWORD: stock_password
+    REDIS_HOST: redis
+    CACHE_STORE: file
+    SESSION_DRIVER: file
+    ALERT_MODE: ${ALERT_MODE:-outbox}
+    MATCH_MODE: ${MATCH_MODE:-zset}
+x-node: &node
+  build: ./engine
+  restart: on-failure
+  environment: &env
+    REDIS_URL: redis://redis:6379
+    DATABASE_URL: postgres://stock_user:stock_password@postgres:5432/stock_alerts
+    MATCH_MODE: ${MATCH_MODE:-zset}
+    IDEMPOTENT: ${IDEMPOTENT:-on}
+    SIM_RATE: ${SIM_RATE:-2000}
+    SIM_HOT_SYMBOL: ${SIM_HOT_SYMBOL:-AAPL}
+    SIM_HOT_RATIO: ${SIM_HOT_RATIO:-0.02}
+
+services:
+  postgres:
+    image: postgres:16
+    environment: { POSTGRES_DB: stock_alerts, POSTGRES_USER: stock_user, POSTGRES_PASSWORD: stock_password }
+    ports: ["5432:5432"]
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U stock_user -d stock_alerts"], interval: 3s, retries: 20 }
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+  api:
+    <<: *php
+    ports: ["8000:8000"]
+    command: sh -c "[ -f .env ] || cp .env.example .env; php artisan key:generate --force && php artisan migrate --force && (php artisan db:seed --force || true) && php artisan cache:warm && php artisan serve --host=0.0.0.0 --port=8000 --no-reload"
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+    healthcheck: { test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') ? 0 : 1);"], interval: 3s, retries: 40 }
+  outbox:
+    <<: *php
+    command: php artisan outbox:work
+    restart: on-failure
+    depends_on: { api: { condition: service_healthy } }
+  engine:
+    <<: *node
+    ports: ["9100:9100"]
+    depends_on: { api: { condition: service_healthy } }
+  simulator:
+    <<: *node
+    command: node simulator.js
+    depends_on: { engine: { condition: service_started } }
+
+volumes:
+  postgres_data:
